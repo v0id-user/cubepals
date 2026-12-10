@@ -22,7 +22,7 @@ describe('the weekly dump with its secrets gone', () => {
       env: {
         PATH: process.env.PATH ?? '',
         GITHUB_ACTIONS: 'true',
-        GITHUB_REPOSITORY: 'v0id-user/cubepals',
+        GITHUB_REPOSITORY_ID: '1415897625',
         GITHUB_EVENT_NAME: 'schedule',
         DATABASE_URL: '',
         DUMP_S3_ENDPOINT: '',
@@ -37,7 +37,7 @@ describe('the weekly dump with its secrets gone', () => {
   test('still passes, saying so, where nothing was ever set up: a fork or a local run', () => {
     const result = spawnSync(process.execPath, [SCRIPT], {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH ?? '', GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'someone/cubepals' },
+      env: { PATH: process.env.PATH ?? '', GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY_ID: '1' },
     })
     expect(result.stdout).toContain("isn't set up")
     expect(result.status).toBe(0)

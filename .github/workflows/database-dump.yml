@@ -25,7 +25,9 @@ concurrency:
 jobs:
   dump:
     name: Dump production's database
-    if: github.repository == 'v0id-user/cubepals'
+    # This repository by its id, which a move or a rename keeps and a fork doesn't share
+    # (HOME_REPOSITORY_ID in scripts/database-dump.ts).
+    if: github.repository_id == '1415897625'
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 30
