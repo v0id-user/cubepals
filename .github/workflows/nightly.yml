@@ -11,8 +11,6 @@ name: Nightly
 # production's `ship now` starts it so), a nightly that passes goes on to production at once: it
 # starts Deploy production's `apply` for its own tag, which main's guard checks like any other.
 on:
-  schedule:
-    - cron: '13 2 * * *'
   workflow_dispatch:
     inputs:
       production:

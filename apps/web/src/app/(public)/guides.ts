@@ -114,9 +114,9 @@ export const GUIDES: readonly Guide[] = [
     slug: 'minecraft-server-uk-europe',
     title: 'UK and EU Minecraft server, hosted in Frankfurt',
     description:
-      'No UK region: friends in the UK, Ireland and the rest of Europe play on Cubepals servers in Frankfurt, picked from where you are. Virginia for the US.',
+      'No UK region: friends in the UK, Ireland and the rest of Europe play on Cubepals servers in Frankfurt. North America isn’t currently supported.',
     published: '2026-10-10',
-    modified: '2026-10-11',
+    modified: '2026-12-10',
     approved: true,
   },
   {

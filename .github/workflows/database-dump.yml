@@ -4,7 +4,7 @@
 
 name: Database dump
 
-# Production's database, dumped every night to a private R2 bucket that keeps each dump 30 days
+# Production's database, dumped every Monday to a private R2 bucket that keeps each dump 30 days
 # (scripts/database-dump.ts; restoring one: docs/production.md § Database dumps). The run fails, and
 # GitHub emails, when a step fails or the database nears Supabase Free's 500 MB.
 # The repository is public, and so are these logs: the script prints sizes, the dump's key and
@@ -12,7 +12,7 @@ name: Database dump
 # environment, which production.ts sets; a run that gets none of them fails.
 on:
   schedule:
-    - cron: '37 3 * * *'
+    - cron: '37 3 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,9 @@ concurrency:
 jobs:
   dump:
     name: Dump production's database
-    if: github.repository == 'cubepals/cubepals'
+    # This repository by its id, which a move or a rename keeps and a fork doesn't share
+    # (HOME_REPOSITORY_ID in scripts/database-dump.ts).
+    if: github.repository_id == '1415897625'
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 30

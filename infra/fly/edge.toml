@@ -23,10 +23,10 @@ primary_region = "fra"
   # Fly's proxy opens each connection with a PROXY line naming the player's address, which the
   # agent's per-address limits count by (apps/edge/front.ts).
   PROXY_PROTOCOL = "1"
-  # Geyser's heap, beside the agent and mc-router (about 100 MB together) on this machine's 2 GB:
-  # with 20 Bedrock players Geyser's process held about 630 MB and the whole machine about 900 MB,
-  # which leaves room for the heap to grow, the operating system and the game's files Geyser loads.
-  GEYSER_HEAP = "768m"
+  # Geyser's heap, beside the agent and mc-router (about 100 MB together) on this machine's 1 GB.
+  # With 20 Bedrock players Geyser's process held about 630 MB and the whole machine about 900 MB:
+  # that needs 768m on 2 GB (the [[vm]] below).
+  GEYSER_HEAP = "384m"
   # Scraped by Fly's managed Prometheus below; no service names the port, so it is not published.
   METRICS_LISTEN = "0.0.0.0:9091"
 
@@ -147,9 +147,11 @@ primary_region = "fra"
   port = 9091
   path = "/metrics"
 
-# Sized by measuring 20 Bedrock players beside Java joins for ten minutes (apps/edge/bedrock.ts): a
-# shared CPU of two held back nearly all of its time once its burst was spent, and Java joins took
-# twice as long. Four shared CPUs and 2 GB kept up with no wait added to them.
+# Sized for today's load: a handful of Java players and no Bedrock ones, the machine holding about
+# 680 MB with Geyser's heap at 768m. Measured with 20 Bedrock players beside Java joins for ten
+# minutes (apps/edge/bedrock.ts), two shared CPUs held back nearly all of their time once their
+# burst was spent and Java joins took twice as long; four shared CPUs and 2 GB, with GEYSER_HEAP at
+# 768m, kept up with no wait added. Go back to that before a crowd.
 [[vm]]
-  size = "shared-cpu-4x"
-  memory = "2048mb"
+  size = "shared-cpu-2x"
+  memory = "1024mb"

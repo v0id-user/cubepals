@@ -10,7 +10,8 @@
  * where there is more than one; with one, the bar says nothing about it.
  *
  * The country comes from the request that rendered the page (layout.tsx), never from the player,
- * and stays in the page. Moving a server later is its settings' Location, not this.
+ * and stays in the page. Moving a server later is its settings' Location, not this. A closed region
+ * is listed, said not to be currently supported, and can't be picked.
  */
 import { Globe } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from 'react'
@@ -31,8 +32,10 @@ export function PlayerCountry({ country, children }: { country: string | null; c
   return <Country value={country}>{children}</Country>
 }
 
+type Offered = readonly { key: string; label: string; closed?: boolean }[]
+
 interface Region {
-  offered: readonly { key: string; label: string }[]
+  offered: Offered
   /** Where the server is made: the one picked, else the nearest, else the first. */
   key: string | undefined
   /** The region nearest the player, when where they are says which. */
@@ -45,18 +48,16 @@ interface Region {
 }
 
 /** Where the server will run, given the regions offered and one picked before paying for a plan. */
-export function useRegion(
-  regions: readonly { key: string; label: string }[] | undefined,
-  kept: string | null,
-) {
+export function useRegion(regions: Offered | undefined, kept: string | null) {
   const country = useContext(Country)
   const [picked, setPicked] = useState(kept)
   const offered = regions ?? []
+  const open = offered.filter((one) => one.closed !== true)
   const start = startingRegion(
     country,
-    offered.map((one) => one.key),
+    open.map((one) => one.key),
   )
-  const chosen = offered.some((one) => one.key === picked) ? picked : null
+  const chosen = open.some((one) => one.key === picked) ? picked : null
   const region: Omit<Region, 'said'> = {
     offered,
     key: chosen ?? start?.key,
@@ -108,6 +109,7 @@ function RegionPicker({ region }: { region: Omit<Region, 'said'> }) {
                 name="region"
                 value={one.key}
                 checked={one.key === region.key}
+                disabled={one.closed === true}
                 onChange={() => region.choose(one.key)}
                 // An arrow key checks the next one, with a click of its own, and leaves it open.
                 onKeyDown={(event) => {
@@ -122,6 +124,7 @@ function RegionPicker({ region }: { region: Omit<Region, 'said'> }) {
               <span className={styles.regionName}>
                 {one.label}
                 {one.key === region.nearest && <Badge tone="grass">Closest to you</Badge>}
+                {one.closed === true && <Badge>Not currently supported</Badge>}
               </span>
               {PLACES[one.key] && <span className="type-body-sm">{PLACES[one.key]}</span>}
             </label>

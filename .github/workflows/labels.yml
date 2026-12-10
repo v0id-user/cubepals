@@ -22,8 +22,6 @@ on:
     types: [opened, reopened, synchronize, edited, ready_for_review]
   issues:
     types: [opened, reopened, edited]
-  schedule:
-    - cron: '29 5 * * *'
   workflow_dispatch:
     inputs:
       command:

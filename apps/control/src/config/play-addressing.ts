@@ -49,15 +49,15 @@ export class ConfiguredPlayAddressing implements PlayAddressing {
 const normalized = (hostname: string) => hostname.trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
 
 export class ConfiguredRegionCatalog implements RegionCatalog {
-  readonly #regions: readonly { key: string; label: string }[]
+  readonly #regions: readonly { key: string; label: string; closed?: boolean }[]
 
-  constructor(regions: readonly { key: string; label: string }[]) {
+  constructor(regions: readonly { key: string; label: string; closed?: boolean }[]) {
     this.#regions = regions
   }
 
   get defaultKey(): string {
-    const first = this.#regions[0]
-    if (first === undefined) throw new Error('At least one region must be configured')
+    const first = this.#regions.find((region) => region.closed !== true)
+    if (first === undefined) throw new Error('At least one open region must be configured')
     return first.key
   }
 

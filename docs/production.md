@@ -13,7 +13,7 @@ What Terraform makes: the Fly apps `bly-prod-control`, `bly-prod-realtime` and `
 with their addresses, certificate and secrets; the DNS records for `cubepals.com`,
 `www.cubepals.com` (a redirect), `rt.cubepals.com` and `*.play.cubepals.com`; the R2 bucket
 named by `ARCHIVE_S3_BUCKET`; the private R2 bucket `blockly-prod-database-dumps`, where the
-database is dumped every night ([below](#database-dumps)); and the website's Cloudflare Worker
+database is dumped every Monday ([below](#database-dumps)); and the website's Cloudflare Worker
 `blockly-web`, with the R2 bucket `blockly-web-cache` for Next's data cache and the routes
 `cubepals.com/*` and `www.cubepals.com/*`. What the Worker runs isn't Terraform's: `production.ts`
 builds it from the checkout and deploys it with wrangler ([The website](#the-website)).
@@ -322,7 +322,7 @@ What isn't known to be narrow takes the whole road.
 | `control`, `edge` | The same as `full` |
 
 The run's summary lists each area it found with its paths, so the reason for the road is on the
-run. The Nightly still runs every night on main, whatever road a change took. Every nightly also takes Bedrock players through the staging edge it deployed (`scripts/bedrock-check.ts`, a NetherNet wake included) and checks that a player with no Xbox sign-in is refused (`scripts/bedrock-signed-in-check.ts`), so no road that goes through a nightly reaches production with its Bedrock path untried.
+run. The Nightly runs on main when it is started (it has no schedule), whatever road a change took. Every nightly also takes Bedrock players through the staging edge it deployed (`scripts/bedrock-check.ts`, a NetherNet wake included) and checks that a player with no Xbox sign-in is refused (`scripts/bedrock-signed-in-check.ts`), so no road that goes through a nightly reaches production with its Bedrock path untried.
 
 **The Bedrock test account's sign-in.** The account is a dedicated test account, never a person's own. Its sign-in, prismarine-auth's cache, is kept sealed (AES-256-GCM, a key derived from staging's auth secret) as one object in staging's bucket, opened into a private directory for the run and written back when the run renewed it: Microsoft's token is renewed from its refresh token on each use, so the sign-in lasts while the nightly runs. Only main's runs open it; a pull request's never see staging's auth secret. The first sign-in, and any sign-in again, is `bun scripts/bedrock-xbox-sign-in.ts` with STAGING_STATE set: it prints Microsoft's address and a code for whoever holds the account, then stores the sign-in. When the sign-in is gone (revoked by the account's owner at account.microsoft.com under the apps that can access the account, a new password, Microsoft's refresh-token lifetime passing unused, a new staging auth secret, or `bun scripts/bedrock-xbox-sign-in.ts --forget`), the account's step fails with one line naming that command, until it is run. Its run is the Bedrock E2E workflow's last step (`bun scripts/bedrock-check.ts --xbox`); `xbox_only` runs it alone.
 

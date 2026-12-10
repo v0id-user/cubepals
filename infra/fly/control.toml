@@ -75,12 +75,14 @@ kill_timeout = 90
   path = "/metrics"
   processes = ["api", "worker"]
 
+# One shared CPU each: at today's load the api holds about 430 MB and the worker about 530 MB of
+# their 1 GB, and neither waits on its CPU.
 [[vm]]
   processes = ["api"]
-  size = "shared-cpu-2x"
+  size = "shared-cpu-1x"
   memory = "1gb"
 
 [[vm]]
   processes = ["worker"]
-  size = "shared-cpu-2x"
+  size = "shared-cpu-1x"
   memory = "1gb"
