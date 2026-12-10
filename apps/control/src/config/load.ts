@@ -360,7 +360,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv): unknown {
       regionIpv4: record(env.PLAY_IPV4_BY_REGION),
       records: playRecordsZone(env),
     },
-    regions: pairs(env.REGIONS),
+    regions: closing(pairs(env.REGIONS), list(env.CLOSED_REGIONS)),
     auth: {
       secret: env.AUTH_SECRET,
       cookiePrefix: `blockly-${env.DEPLOYMENT_ID ?? 'unknown'}`,
@@ -432,6 +432,11 @@ export const tuningOf = (config: DeploymentConfig) => ({
   giftsByEmail: config.giftsByEmail,
   slowHostMhz: config.slowHostMhz,
 })
+
+/** REGIONS with those CLOSED_REGIONS names marked closed: no new server, and no move, goes there. */
+function closing(regions: { key: string; label: string }[], closed: string[]) {
+  return regions.map((region) => (closed.includes(region.key) ? { ...region, closed: true } : region))
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): DeploymentConfig {
   const parsed = DeploymentConfig.safeParse(configFromEnv(env))

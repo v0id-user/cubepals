@@ -28,7 +28,7 @@ import { changeIdentity, type IdentityChange } from './identity.ts'
 import { newInviteCode } from './invites.ts'
 import { keptUp } from './kept-up.ts'
 import { checkNewServer, mayGive, refuseAddress } from './names.ts'
-import { bindNewRuntime, type CreateServerRequest, draftNewServer } from './new-server.ts'
+import { bindNewRuntime, type CreateServerRequest, draftNewServer, regionOpen } from './new-server.ts'
 import {
   findByCreateKey,
   findServer,
@@ -268,7 +268,7 @@ export class MinecraftServerService {
     regionKey: string,
     requestId: string,
   ): Promise<MinecraftServer> {
-    if (this.#regions.label(regionKey) === null)
+    if (!regionOpen(this.#regions, regionKey))
       throw new AppError('invalid_choice', 'That location is not available.')
     return this.#db.transaction(async (tx) => {
       const server = authorize(actor, await lockServer(tx, serverId))

@@ -375,7 +375,13 @@ export const DeploymentConfig = z.object({
      */
     records: z.object({ apiToken: Secret, zoneId: z.string().min(1) }).nullable(),
   }),
-  regions: z.array(z.object({ key: z.string().min(1), label: z.string().min(1) })).min(1),
+  /**
+   * The regions people choose from (REGIONS). A closed one (CLOSED_REGIONS) takes no new server and
+   * no move, and the site says it isn't currently supported; servers already there stay and run.
+   */
+  regions: z
+    .array(z.object({ key: z.string().min(1), label: z.string().min(1), closed: z.boolean().optional() }))
+    .min(1),
   auth: z.object({
     secret: Secret,
     cookiePrefix: z.string().regex(/^[a-z0-9-]+$/),
@@ -588,6 +594,13 @@ function playRecordProblems(config: DeploymentConfig): string[] {
   return problems
 }
 
+/** CLOSED_REGIONS leaves at least one region open, so a new server has somewhere to go. */
+function closedRegionProblems(config: DeploymentConfig): string[] {
+  return config.regions.every((region) => region.closed)
+    ? ['CLOSED_REGIONS closes every region in REGIONS. Leave one open.']
+    : []
+}
+
 /** Consistency checks a schema cannot express. Each returns a sentence naming the fix. */
 export function inconsistencies(config: DeploymentConfig): string[] {
   const problems: string[] = []
@@ -627,6 +640,7 @@ export function inconsistencies(config: DeploymentConfig): string[] {
         `${runtime.provider} runs beside the default runtime, ${config.defaultRuntime}, and places only the regions its own map names. Set ${runtime.provider.toUpperCase()}_REGION_MAP.`,
       )
   problems.push(...playRecordProblems(config))
+  problems.push(...closedRegionProblems(config))
   const web = new URL(config.web.canonicalOrigin)
   if (web.protocol !== 'https:' && !isLocal(web.hostname))
     problems.push(`The web origin ${web.origin} must use https outside local development.`)

@@ -601,8 +601,8 @@ export interface SettingsOptions {
    * twenty runs on the machine a size for fifty does).
    */
   partySizes: (CreateOptions['partySizes'][number] & { holds: number })[]
-  /** Where the server can move to. */
-  regions: { key: string; label: string }[]
+  /** Where the server can move to; not a closed one, which the site says isn't currently supported. */
+  regions: { key: string; label: string; closed?: boolean }[]
   /**
    * How a running server takes a change to each game setting: `now`, as people play; at its
    * `next_start`, where only the server list shows it; or with a `restart`, where the game reads
@@ -755,7 +755,8 @@ export interface CreateOptions {
   packs: CuratedPackView[]
   gameVersions: { value: string; label: string; recommended: boolean }[]
   loaders: { value: Loader; label: string }[]
-  regions: { key: string; label: string }[]
+  /** A closed region takes no new server and no move; the site says it isn't currently supported. */
+  regions: { key: string; label: string; closed?: boolean }[]
   /** `plan`: the plan that includes a size this one doesn't. */
   partySizes: {
     value: PartySize

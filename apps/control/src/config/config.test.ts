@@ -11,7 +11,7 @@ import {
 } from '../domain/account/tuning.ts'
 import { DEFAULT_ROOM } from '../domain/policy/room.ts'
 import { configFromEnv, loadConfig } from './load.ts'
-import { ConfiguredPlayAddressing } from './play-addressing.ts'
+import { ConfiguredPlayAddressing, ConfiguredRegionCatalog } from './play-addressing.ts'
 
 const env = {
   DEPLOYMENT_ID: 'local',
@@ -642,6 +642,25 @@ describe('Polar products', () => {
 describe('the play names’ own records', () => {
   test('none are kept without a zone and an address, as locally', () => {
     expect(loadConfig(env).play).toMatchObject({ regionIpv4: {}, records: null })
+  })
+
+  test('a closed region is still listed and named, marked closed, and is never where a new server goes', () => {
+    const regions = { REGIONS: 'eu:Europe,us:North America', RUNTIME_REGION_MAP: 'eu:local,us:local' }
+    expect(loadConfig({ ...env, ...regions }).regions).toEqual([
+      { key: 'eu', label: 'Europe' },
+      { key: 'us', label: 'North America' },
+    ])
+    const config = loadConfig({ ...env, ...regions, CLOSED_REGIONS: 'eu' })
+    expect(config.regions).toEqual([
+      { key: 'eu', label: 'Europe', closed: true },
+      { key: 'us', label: 'North America' },
+    ])
+    const catalog = new ConfiguredRegionCatalog(config.regions)
+    expect(catalog.defaultKey).toBe('us')
+    expect(catalog.label('eu')).toBe('Europe')
+    expect(() => loadConfig({ ...env, ...regions, CLOSED_REGIONS: 'eu,us' })).toThrow(
+      /CLOSED_REGIONS closes every region in REGIONS/,
+    )
   })
 
   test('a region with an address of its own keeps its servers’ play names there, in the zone', () => {

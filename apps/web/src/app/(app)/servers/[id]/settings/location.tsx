@@ -77,7 +77,12 @@ function LocationForm({
         <Select
           label="Region"
           value={region}
-          options={options.regions.map((r) => ({ value: r.key, label: r.label }))}
+          options={options.regions.map((r) => ({
+            value: r.key,
+            label: r.closed ? `${r.label}: not currently supported` : r.label,
+            // A server already in a closed region stays there; nothing new moves in.
+            disabled: r.closed === true && r.key !== view.region.key,
+          }))}
           onChange={(event) => setRegion(event.target.value)}
         />
       </FormSection>

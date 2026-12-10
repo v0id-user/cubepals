@@ -105,7 +105,7 @@ export async function draftNewServer(
   const runs = chosen?.modpack ? packRuns(gameVersion, loader) : supports(gameVersion, loader)
   if (!runs) throw new AppError('invalid_choice', notOffered(loader, gameVersion))
   const regionKey = request.regionKey ?? sources.regions.defaultKey
-  if (sources.regions.label(regionKey) === null)
+  if (!regionOpen(sources.regions, regionKey))
     throw new AppError('invalid_choice', 'That location is not available.')
   const party = PARTY[request.partySize]
   const memoryTier = chosen === null ? party.tier : sizeOf(request.partySize, chosen.tier)
@@ -316,3 +316,9 @@ const withChoices = <S extends Partial<ServerSettings>>(
 
 /** The files a new server's setup carries; one made without a setup carries none. */
 const carriedBy = (chosen: ResolvedSetup | null): CarriedFile[] => [...(chosen?.setup.files ?? [])]
+
+/** Whether a new server, or a move, may go to this region: it exists and isn't closed. */
+export function regionOpen(regions: RegionCatalog, key: string): boolean {
+  const region = regions.list().find((one) => one.key === key)
+  return region !== undefined && region.closed !== true
+}

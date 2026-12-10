@@ -29,8 +29,11 @@ export interface PlayAddressing {
 
 /** The product's region catalog: keys and the names people see. */
 export interface RegionCatalog {
-  list(): readonly { key: string; label: string }[]
+  /** Every region, a closed one marked: it takes no new server and no move. */
+  list(): readonly { key: string; label: string; closed?: boolean }[]
+  /** Any region's name, closed or not, since a server already there keeps it. */
   label(key: string): string | null
+  /** The first open region. */
   readonly defaultKey: string
 }
 
