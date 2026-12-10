@@ -34,9 +34,6 @@ on:
       - 'packages/db/**'
       - 'scripts/blocklyd.ts'
       - '.github/workflows/fleet.yml'
-  # Weekly, and on demand.
-  schedule:
-    - cron: '23 5 * * 1'
   workflow_dispatch:
 
 permissions:

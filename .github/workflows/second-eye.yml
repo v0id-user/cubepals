@@ -50,14 +50,7 @@ name: Second eye
 # review and Claude answers with an explicit HTTP 429, this optional review is skipped with an
 # availability notice; every other failure still fails.
 on:
-  pull_request:
-    types: [opened, reopened, labeled, synchronize, ready_for_review]
-  # A fork's pull request, for its label and the gate only: its token can't write a status. Nothing
-  # of the pull request is checked out or run.
-  pull_request_target:
-    types: [opened, reopened, labeled, synchronize, ready_for_review]
-  issue_comment:
-    types: [created]
+  # On demand only: no review is started by a pull request or a comment.
   workflow_dispatch:
     inputs:
       pr:

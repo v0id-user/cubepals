@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * On cubepals/cubepals' own Actions runs, the nightly Database dump fails when none of its values
+ * On this repository's own Actions runs, the weekly Database dump fails when none of its values
  * reached it. GitHub gives a secret that isn't there as an empty string, so a `production`
  * environment that was renamed, deleted or recreated, or secrets removed while rotating them,
  * must fail the run and email, not pass it with no dump taken.
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 const SCRIPT = fileURLToPath(new URL('./database-dump.ts', import.meta.url))
 
-describe('the nightly dump with its secrets gone', () => {
+describe('the weekly dump with its secrets gone', () => {
   test('fails the run rather than passing it', () => {
     // As the workflow runs it once the environment's secrets are gone: each one an empty string.
     const result = spawnSync(process.execPath, [SCRIPT], {
@@ -22,7 +22,7 @@ describe('the nightly dump with its secrets gone', () => {
       env: {
         PATH: process.env.PATH ?? '',
         GITHUB_ACTIONS: 'true',
-        GITHUB_REPOSITORY: 'cubepals/cubepals',
+        GITHUB_REPOSITORY: 'v0id-user/cubepals',
         GITHUB_EVENT_NAME: 'schedule',
         DATABASE_URL: '',
         DUMP_S3_ENDPOINT: '',

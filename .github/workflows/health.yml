@@ -10,8 +10,6 @@ name: Production health
 # heard of from here. The run fails, and GitHub emails, when it isn't healthy. It prints only what
 # the endpoint says: whether it is healthy and which sweeps are stale.
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions: {}

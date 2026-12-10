@@ -11,8 +11,6 @@ name: Plugin pins
 # fix is `bun scripts/compat-pins.ts bump` in a pull request of its own. Not required by anything,
 # and it reads only public APIs.
 on:
-  schedule:
-    - cron: '17 9 * * 1'
   workflow_dispatch:
 
 permissions: {}

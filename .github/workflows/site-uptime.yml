@@ -19,8 +19,6 @@ name: Website uptime
 # Main's commits, Dependabot's pull requests and the nightly's releases keep it on; if it is ever
 # turned off, Actions → Website uptime → Enable.
 on:
-  schedule:
-    - cron: '3-58/5 * * * *'
   workflow_dispatch:
 
 permissions: {}

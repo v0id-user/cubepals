@@ -9,8 +9,6 @@ name: Security alerts
 # pull requests and new issues are assigned through their own configuration (dependabot.yml,
 # ISSUE_TEMPLATE).
 on:
-  schedule:
-    - cron: '41 * * * *'
   workflow_dispatch:
 
 permissions:
