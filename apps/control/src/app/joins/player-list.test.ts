@@ -381,6 +381,13 @@ describe.skipIf(!hasDatabase)('joins that stopped short', () => {
       leftReason: 'gave_up_waiting',
       leftAt: ago(5 * SECOND_MS),
     })
+    // Told how long, then sent back to join afresh: the join that follows says whether they got in.
+    await handed(to, player('Noor'), 10 * SECOND_MS, {
+      path: 'held',
+      handedAt: undefined,
+      leftReason: 'transferred',
+      leftAt: ago(5 * SECOND_MS),
+    })
 
     expect((await stoppedShort(to)).sort()).toEqual([stuck, refused, gaveUp].sort())
     // Neither stopped short nor in the world: nobody could have told of the quick one.

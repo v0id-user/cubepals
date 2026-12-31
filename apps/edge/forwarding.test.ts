@@ -4,7 +4,7 @@
 
 /** What the front door passes on of a handshake: no forwarded identity, and a transfer as it came. */
 import { expect, test } from 'bun:test'
-import { withoutForwarding } from './forwarding.ts'
+import { asPlainJoin, transferAddress, withoutForwarding } from './forwarding.ts'
 import { packet, string, varInt } from './notice.ts'
 
 const handshake = (address: string, protocol = 776) =>
@@ -108,4 +108,36 @@ test('Forge’s marker counts only as the whole of what follows the NUL', () => 
   expect(Array.from(withoutForwarding(join('a.play.test\0x\0FML\0')))).toEqual(
     Array.from(join('a.play.test')),
   )
+})
+
+const joined = (address: string, port = [0x63, 0xdd]) =>
+  Uint8Array.from([...packet(0, [...varInt(776), ...string(address), ...port, 2]), ...after])
+
+test('the waiting room’s own transfer goes on as a plain join to the address as routes name it', () => {
+  // 0x0103's last byte is a transfer's number: the intent is read from its own place, after the port.
+  for (const port of [
+    [0x63, 0xdd],
+    [0x01, 0x03],
+  ])
+    expect(Array.from(asPlainJoin(transferred(transferAddress('maple-2.play.test'), port)))).toEqual(
+      Array.from(joined('maple-2.play.test', port)),
+    )
+})
+
+test('any other handshake goes on as it came', () => {
+  for (const bytes of [
+    // Another server's transfer, to the address however it writes it.
+    transferred('a.play.test'),
+    transferred('a.play.test.'),
+    transferred('A.play.test'),
+    // Not a name a server of Cubepals' has: no letter to tell by.
+    transferred('10.0.0.1'),
+    transferred(''),
+    // A player who typed it in capitals.
+    joined('A.PLAY.TEST'),
+    transferred('A.PLAY.TEST').subarray(0, 8),
+    packet(1, [1, 2, 3]),
+    new Uint8Array(0),
+  ])
+    expect(asPlainJoin(bytes)).toBe(bytes)
 })

@@ -47,7 +47,8 @@ export const VisitReport = z.object({
   /**
    * Why it ended, where the edge knows: `refused:` and why, for a join that reached no server (the
    * edge turned it away, or its router could connect it to no backend and names its own status),
-   * or `gave_up_waiting`.
+   * `gave_up_waiting`, or `transferred`, for one the waiting room sent back to join the server
+   * afresh once it was up (docs/held-dialog.md): the join that follows is the player's.
    */
   leftReason: z.string().max(200).optional(),
   /** A ping from the same address within a moment of leaving: the player looked again. */

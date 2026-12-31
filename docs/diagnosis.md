@@ -68,6 +68,8 @@ A join's row says how far it got, each step by whoever saw it (`ops.ts join <id>
   for a join it connected to nothing and closed with nothing said: it held no backend for the
   address, or the server didn't take its connection (`apps/edge/router-session.ts`). Its `path` is
   `refused`, whatever its route said. `gave_up_waiting` is a player who left the waiting room.
+  `transferred` is one the waiting room told how long, then sent back to join once the server was
+  up: the join that follows from them is the one to read (docs/held-dialog.md).
 - **It was handed to its server**: `handed_at` is set, and `path` is `direct` or `held`.
 - **It logged in, configured and was in the world**: `login_at` to `in_world_at`, which only the
   server's own reporter tells, a Paper plugin (`apps/reporter`), placed where `JOIN_REPORTER` says
