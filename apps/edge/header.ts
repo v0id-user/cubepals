@@ -56,3 +56,9 @@ export function forServer(readsHeader: boolean, header: Uint8Array | null, bytes
   sent.set(bytes, opening.length)
   return sent
 }
+
+/** Who a connection is from, by the PROXY header it came with; null without one. */
+export function sourceOf(header: Uint8Array | null): string | null {
+  const read = header === null ? null : readProxyHeader(header)
+  return read !== null && typeof read === 'object' ? (read.source?.address ?? null) : null
+}
