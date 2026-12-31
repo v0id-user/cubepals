@@ -13,9 +13,18 @@
  * what the client is told meanwhile (`hold.ts`, `held-words.ts`).
  */
 import type { WakeResult } from '@blockly/contracts/edge'
+import { SECOND_MS } from '../../packages/contracts/src/durations.ts'
 
 /** The least time between the start of one ask and the next. */
 export const RETRY_MS = 2_000
+
+/**
+ * How long a join is held, in milliseconds: `leastMs`, or half as long again as its server's wake
+ * takes where that is longer, as a large world's restore can be: a player told how long is not
+ * turned away as it ends.
+ */
+export const holdMs = (leastMs: number, wakeSeconds = 0): number =>
+  Math.max(leastMs, wakeSeconds * 1.5 * SECOND_MS)
 
 /** What the loop reaches outside itself: the ask, the clock and a pause. */
 export interface Asking {

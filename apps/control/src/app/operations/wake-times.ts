@@ -4,8 +4,9 @@
 
 /**
  * How long a wake takes, by the way the server wakes: a resume of one asleep with its memory kept,
- * a boot of one whose sleep stopped it, and a restore of a world at rest. Each is the median of the
- * wakes that way that succeeded in the last `WAKE_TIMES_DAYS` days, from the ask to running: the
+ * a boot of one whose sleep stopped it, and a restore of a world at rest. A restore goes by how
+ * large the world's copy is, which decides most of it (`restoreSeconds`). The others, and a restore
+ * whose copy has no size recorded, are the median of the wakes that way that succeeded in the last `WAKE_TIMES_DAYS` days, from the ask to running: the
  * server's own where it has woken that way often enough, else every server's. What a waiting player
  * is told to expect (the server list's line while it wakes, the server page's countdown), so
  * nothing is said without measurements: a way with too few gives no number.
@@ -17,6 +18,7 @@ import { DAY_MS, MINUTE_MS } from '@blockly/contracts/durations'
 import { type Queryable, schema } from '@blockly/db'
 import { sql } from 'drizzle-orm'
 import type { OperationKind, ServerStatus } from '../../domain/server/lifecycle.ts'
+import { storedCopy } from '../backups/persistence.ts'
 import { inFull } from '../errors.ts'
 import { lastWakeSeconds, resumedWake, wakePathOf } from './persistence.ts'
 
@@ -52,6 +54,27 @@ export function medianOf(medians: WakeMedians, serverId: string, way: WakeWay): 
   const seconds = medians.own.get(ownKey(serverId, way)) ?? medians.all.get(way)
   return seconds === undefined ? null : Math.max(1, Math.round(seconds))
 }
+
+/**
+ * A restore's seconds whatever the world's size (its volume and machine made, Minecraft started and
+ * the world loaded), and the bytes of its copy fetched and unpacked in each second after. Measured
+ * on Fly, of copies from a new world's to several gigabytes.
+ */
+const RESTORE_BASE_SECONDS = 50
+const RESTORE_BYTES_PER_SECOND = 30 * 1024 ** 2
+
+/** How long bringing a world back from rest takes, by the size of its copy. */
+export const restoreSeconds = (copyBytes: number): number =>
+  Math.round(RESTORE_BASE_SECONDS + copyBytes / RESTORE_BYTES_PER_SECOND)
+
+/** How long a server's wake one way takes: by its copy's size from rest, where that is known; else the median. */
+export const wakeSecondsOf = (
+  medians: WakeMedians,
+  serverId: string,
+  way: WakeWay,
+  copyBytes: number | null,
+): number | null =>
+  way === 'restore' && copyBytes !== null ? restoreSeconds(copyBytes) : medianOf(medians, serverId, way)
 
 /**
  * Reads the medians from the wakes of the last `WAKE_TIMES_DAYS` days, each server's own and every
@@ -94,7 +117,7 @@ const FIRST_RESUME_SECONDS = 2
 /**
  * While a server wakes, how long a wake the same way takes: from sleep with its memory kept while
  * it resumes, from a boot otherwise, a resume its provider turned into a boot included, and from
- * rest. Without enough wakes measured, its last one the same way, and a first resume expects what
+ * rest, by its copy's size. Without enough wakes measured, its last one the same way, and a first resume expects what
  * resumes measured. Null while it isn't waking. The server page's countdown counts down from it.
  */
 export async function expectedWake(
@@ -106,7 +129,8 @@ export async function expectedWake(
   if (operation?.kind !== 'start' && operation?.kind !== 'unstore') return null
   const path = operation.kind === 'start' ? await wakePathOf(q, operation.id) : null
   const way: WakeWay = path === null ? 'restore' : path === 'resumed' ? 'resume' : 'boot'
-  const median = medianOf(await times.medians(), serverId, way)
+  const copy = way === 'restore' ? await storedCopy(q, serverId) : null
+  const median = wakeSecondsOf(await times.medians(), serverId, way, copy?.sizeBytes ?? null)
   if (median !== null || path === null) return median
   const last = await lastWakeSeconds(q, serverId, path)
   return last ?? (path === 'resumed' ? FIRST_RESUME_SECONDS : null)

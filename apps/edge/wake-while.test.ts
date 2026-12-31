@@ -5,7 +5,7 @@
 /** How a held join keeps asking for its wake, on a clock of the test's own: no test waits on time. */
 import { expect, test } from 'bun:test'
 import type { WakeResult } from '@blockly/contracts/edge'
-import { RETRY_MS, wakeWhile } from './wake-while.ts'
+import { holdMs, RETRY_MS, wakeWhile } from './wake-while.ts'
 
 /** The control plane's window for one ask (`wakeWaitMs`). */
 const WINDOW_MS = 25_000
@@ -76,4 +76,10 @@ test('it stops at a refusal, a server left asleep, a client gone, or the deadlin
   ])
   expect(await wakeWhile(late.asking, 2 * WINDOW_MS)).toEqual(starting)
   expect(late.asked).toEqual([0, WINDOW_MS])
+})
+
+test('a join is held at least the least, and through a wake that takes longer', () => {
+  expect(holdMs(180_000)).toBe(180_000)
+  expect(holdMs(180_000, 40)).toBe(180_000)
+  expect(holdMs(180_000, 200)).toBe(300_000)
 })

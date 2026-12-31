@@ -186,12 +186,15 @@ neither (below).
   handshake is the first the edge hears of a player, and it asks at once, before the status
   request is read, so the edge can't start it sooner.
 - **The list says how long, as measured.** A sleeping server's route carries how long a wake the
-  way it would wake now takes (`wakeSeconds`): from memory kept, a boot, or from rest. It is the
+  way it would wake now takes (`wakeSeconds`): from memory kept, a boot, or from rest. From rest it
+  goes by the size of the world's copy (`restoreSeconds`), since fetching it is most of a large
+  world's wait, and few servers rest and wake often enough for a median; the line then reads
+  "Restoring your world" (`fromRest`), as the server's page does. From memory or a boot it is the
   median of the wakes that way that succeeded in the last 30 days, from the ask to running: the
   server's own once it has three, else every server's once there are five, else nothing, and the
   list says only "Waking your world" (`app/operations/wake-times.ts`). A resume its start gives up
   on, where the memory was gone, boots from its disk: from then its route carries a boot's median,
-  and the line counts down from that. The server page's countdown counts down from the same median.
+  and the line counts down from that. The server page's countdown counts down from the same time.
   A server still going to sleep or to another host carries no time: a join then waits for that to
   finish before its wake starts, which no measured wake covers.
 - **Every edge says a server is waking.** A server on its way up, by a join or a ping, is routed

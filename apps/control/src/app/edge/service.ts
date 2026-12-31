@@ -26,7 +26,14 @@ import {
   wakeStarts,
 } from '../operations/persistence.ts'
 import type { IdleDecision, Schedules } from '../operations/schedules.ts'
-import { medianOf, type WakeTimes, wakeTimesOf, wayOf } from '../operations/wake-times.ts'
+import {
+  type WakeMedians,
+  type WakeTimes,
+  type WakeWay,
+  wakeSecondsOf,
+  wakeTimesOf,
+  wayOf,
+} from '../operations/wake-times.ts'
 import { wakeAnswered } from '../platform/telemetry.ts'
 import type { ChangeSignal } from '../ports/changes.ts'
 import type { EventBus } from '../ports/events.ts'
@@ -232,7 +239,7 @@ export class EdgeService {
           destination,
           ...noticeOf(state, server, over.has(server.id)),
           ...(waking ? { waking: true as const } : {}),
-          ...wakeOf(state, server.status, medianOf(medians, server.id, way)),
+          ...wakeOf(state, server, way, medians),
           ...this.#identityOf(server, state, motds),
           ...operatorNotice(notices.get(server.id)),
           ...(binding?.proxyProtocol ? { proxyProtocol: true as const } : {}),
@@ -734,12 +741,23 @@ function joinsOf(
 }
 
 /**
- * An asleep server's route says how long its wake takes, where that is measured. Not while it
- * still goes to sleep or to another host: a wake asked for then waits for that first, which no
- * measured wake times.
+ * An asleep server's route says how long its wake takes, where that is known, and whether it brings
+ * the world back from rest. Not while it still goes to sleep or to another host: a wake asked for
+ * then waits for that first, which no measured wake times.
  */
-const wakeOf = (state: 'asleep' | 'restarting' | null, status: ServerStatus, seconds: number | null) =>
-  state === 'asleep' && seconds !== null && !MOVING_ON.has(status) ? { wakeSeconds: seconds } : {}
+function wakeOf(
+  state: 'asleep' | 'restarting' | null,
+  { id, status, copyBytes }: Pick<RouteServer, 'id' | 'status' | 'copyBytes'>,
+  way: WakeWay,
+  medians: WakeMedians,
+): Pick<EdgeRoutes['routes'][number], 'wakeSeconds' | 'fromRest'> {
+  if (state !== 'asleep' || MOVING_ON.has(status)) return {}
+  const seconds = wakeSecondsOf(medians, id, way, copyBytes)
+  return {
+    ...(seconds === null ? {} : { wakeSeconds: seconds }),
+    ...(way === 'restore' ? { fromRest: true as const } : {}),
+  }
+}
 
 /**
  * Where a server's run is, as its routes say: why it can't be joined now (null while it runs);

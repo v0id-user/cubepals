@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * The server list's line for a sleeping server on its way up: that it is waking, and about how long
- * is left of a wake its way, by the median the control plane measured (`EdgeRoute.wakeSeconds`),
- * counted from when this edge first saw it waking. Without a measurement, or once the wait runs
+ * The line for a sleeping server on its way up, in the server list and to a join that waits on it:
+ * that it is waking, or that its world is being restored from rest, and about how long is left of a
+ * wake its way, as the control plane reckons it (`EdgeRoute.wakeSeconds`), counted from when this edge first saw it waking. Without a measurement, or once the wait runs
  * past it, the line says only that it is waking: never a time nobody measured, never zero. A server
  * restarting, as its route says, is said to be: its route leads to the sleeping notice too, which
  * holds its joins until it is back (`mappings.ts`).
@@ -13,10 +13,14 @@
  * Not for whether a server is waking (the routes and ping wakes say), or for the line's place in
  * the list (`asleep.ts`).
  */
+import type { EdgeRoute } from '@blockly/contracts/edge'
 import { MINUTE_MS, SECOND_MS } from '../../packages/contracts/src/durations.ts'
 
 /** What a waking server's line starts with. */
 export const WAKING = 'Waking your world'
+
+/** What the line of one whose world comes back from rest starts with, as its page on the site says it. */
+export const RESTORING = 'Restoring your world'
 
 /** What a restarting server's line says, where the operator sets nothing else. */
 export const RESTARTING = 'Restarting · back in a moment'
@@ -31,12 +35,15 @@ function about(seconds: number): string {
   return `about ${Math.round(seconds / 60)} minutes`
 }
 
-/** The line for a wake that takes `seconds` in all, `elapsedMs` in. */
-export function wakingNotice(seconds: number | undefined, elapsedMs: number): string {
-  if (seconds === undefined) return WAKING
+/** The line, opening with `words`, for a wake that takes `seconds` in all, `elapsedMs` in. */
+export function wakingNotice(seconds: number | undefined, elapsedMs: number, words = WAKING): string {
+  if (seconds === undefined) return words
   const left = Math.ceil(seconds - elapsedMs / SECOND_MS)
-  return left < 1 ? WAKING : `${WAKING} · ${about(left)}`
+  return left < 1 ? words : `${words} · ${about(left)}`
 }
+
+/** What a server's route says of its wake. */
+type Wake = Pick<EdgeRoute, 'wakeSeconds' | 'fromRest'>
 
 /** When each hostname was first seen waking, by this edge, so each ping counts down from there. */
 export class WakingLine {
@@ -61,7 +68,7 @@ export class WakingLine {
    * The line for `hostname`'s server: that it restarts, while its route says so; else null while it
    * isn't waking, which forgets when it began.
    */
-  of(hostname: string, waking: boolean, seconds: number | undefined): string | null {
+  of(hostname: string, waking: boolean, wake: Wake = {}): string | null {
     if (this.#restarting.has(hostname)) return this.#restartingLine
     if (!waking) {
       this.#since.delete(hostname)
@@ -71,7 +78,8 @@ export class WakingLine {
     const seen = this.#since.get(hostname)
     const since = seen === undefined || now - seen > FORGOTTEN_MS ? now : seen
     this.#since.set(hostname, since)
-    return this.#fixed === '' ? wakingNotice(seconds, now - since) : this.#fixed
+    if (this.#fixed !== '') return this.#fixed
+    return wakingNotice(wake.wakeSeconds, now - since, wake.fromRest ? RESTORING : WAKING)
   }
 
   /**
