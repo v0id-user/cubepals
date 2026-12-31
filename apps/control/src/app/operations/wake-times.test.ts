@@ -14,7 +14,16 @@ import { schema } from '@blockly/db'
 import { eq } from 'drizzle-orm'
 import { type Harness, hasDatabase, startHarness } from '../../testing/harness.ts'
 import { saveMemoryKept } from '../servers/persistence.ts'
-import { medianOf, readWakeMedians, WAKE_TIMES_DAYS, WakeTimes, wayOf } from './wake-times.ts'
+import {
+  expectedWake,
+  medianOf,
+  readWakeMedians,
+  restoreSeconds,
+  WAKE_TIMES_DAYS,
+  WakeTimes,
+  wakeSecondsOf,
+  wayOf,
+} from './wake-times.ts'
 
 /** A wake that succeeded, `seconds` long, `daysAgo` days ago: a start by its steps, or an unstore. */
 async function woke(
@@ -38,6 +47,22 @@ async function woke(
     finishedAt: new Date(created.getTime() + seconds * SECOND_MS),
   })
 }
+
+test('a restore goes by its copy’s size, where that is known, and only a restore does', () => {
+  const medians = {
+    own: new Map(),
+    all: new Map([
+      ['restore' as const, 90],
+      ['boot' as const, 40],
+    ]),
+  }
+  const GB = 1024 ** 3
+  // A new world's copy takes under a minute; each GB more, another half minute or so.
+  expect([0, 3 * GB, 4 * GB].map(restoreSeconds)).toEqual([50, 152, 187])
+  expect(wakeSecondsOf(medians, 'a', 'restore', 3 * GB)).toBe(152)
+  expect(wakeSecondsOf(medians, 'a', 'restore', null)).toBe(90)
+  expect(wakeSecondsOf(medians, 'a', 'boot', 3 * GB)).toBe(40)
+})
 
 describe.skipIf(!hasDatabase)('wake times', () => {
   let h: Harness
@@ -168,5 +193,49 @@ describe.skipIf(!hasDatabase)('wake times', () => {
       await h.db.delete(schema.serverOperations).where(eq(schema.serverOperations.id, id))
       await saveMemoryKept(h.db, ids.a, false)
     }
+  })
+})
+
+describe.skipIf(!hasDatabase)('the time of a wake from rest', () => {
+  let h: Harness
+  beforeAll(async () => {
+    h = await startHarness()
+  })
+  afterAll(() => h?.close())
+
+  test('a server at rest: its route says its world is restored, and how long, by its copy; so does its page', async () => {
+    const owner = await h.user('A')
+    const made = await h.create(owner)
+    await h.until(made.id, 'running')
+    await h.settled(made.id)
+    await h.app.servers.stop(owner, made.id, randomUUID(), 'idle')
+    await h.until(made.id, 'stopped')
+    await h.settled(made.id)
+    const servers = schema.minecraftServers
+    const [server] = await h.db.select().from(servers).where(eq(servers.id, made.id))
+    if (server?.activeWorldId == null || server.desiredRevisionId === null) throw new Error('no world')
+    const route = async () =>
+      (await h.app.edge.routes()).routes.find((r) => r.hostname === `${made.slug}.play.test`)
+    expect((await route())?.fromRest).toBeUndefined()
+
+    const copyBytes = 4 * 1024 ** 3
+    await h.db.insert(schema.backups).values({
+      id: randomUUID(),
+      serverId: made.id,
+      worldId: server.activeWorldId,
+      revisionId: server.desiredRevisionId,
+      tier: 'archive',
+      trigger: 'stored',
+      status: 'ready',
+      sizeBytes: copyBytes,
+    })
+    await h.db.update(servers).set({ status: 'stored' }).where(eq(servers.id, made.id))
+    expect(await route()).toMatchObject({
+      state: 'asleep',
+      fromRest: true,
+      wakeSeconds: restoreSeconds(copyBytes),
+    })
+    const unstore = { id: randomUUID(), kind: 'unstore' } as const
+    expect(await expectedWake(h.db, new WakeTimes(h.db), made.id, unstore)).toBe(restoreSeconds(copyBytes))
   })
 })

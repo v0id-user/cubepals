@@ -23,8 +23,9 @@ held joins from Oct 28 to 31 show players cancelling after 1 to 41 s.
    encryption and no account check, as an offline server does. The client acknowledges it and
    enters configuration, the state a server uses before the world loads. There the edge shows a
    notice dialog (Show Dialog, 1.21.6+) titled with the address the player dialled, saying the
-   waking line from `waking-line.ts`: "Waking your world · about N seconds", counting down from the median
-   the control plane measured, or only "Waking your world" without one. The edge looks at the
+   waking line from `waking-line.ts`: "Waking your world · about N seconds", counting down from the
+   time its route carries, or only "Waking your world" without one; "Restoring your world" for a
+   world coming back from rest. The edge looks at the
    line every second and shows the dialog again when its words change; between, a
    configuration keep-alive every 10 s keeps the client waiting. Escape closes the dialog, back
    to the joining screen, whose Cancel leaves.
@@ -33,7 +34,9 @@ held joins from Oct 28 to 31 show players cancelling after 1 to 41 s.
    again, and joins the server with a whole login of the server's own, online mode and account
    check included.
 4. **Turned away in the words of the state.** A join that can't go on hears why, as today, by a
-   configuration Disconnect with the same words.
+   configuration Disconnect with the same words. One whose server isn't up yet is held for three
+   minutes (`WAKE_HOLD_MS`), or half as long again as its wake takes where that is longer
+   (`holdMs`), so a large world's restore isn't given up on as it ends.
 
 Every other client keeps today's hold: one before 1.21.6, one whose protocol no report covers
 yet (below), a Forge client (its marker after the hostname) and a Bedrock player through Geyser

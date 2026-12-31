@@ -26,6 +26,7 @@ import { motdsOf } from '../servers/persistence.ts'
 
 const {
   accountStanding: standing,
+  backups,
   compatPlugins,
   minecraftServers: servers,
   serverRuntimes: runtimes,
@@ -48,6 +49,8 @@ export interface RouteServer {
   icon: string | null
   ownIcon: string | null
   desiredRevisionId: string | null
+  /** How large the copy its world rests in is; null for one not at rest, or with no size recorded. */
+  copyBytes: number | null
 }
 
 export interface RouteInputs {
@@ -105,6 +108,17 @@ export interface Fingerprint {
   unlisted: boolean
 }
 
+/**
+ * The size of the copy a server at rest wakes from (`storedCopy`). The copy is whole before its
+ * server is said to rest, so the server's own write announces it: `backups` needs no trigger. The
+ * tables are written out, since a select of one table names its columns alone, and both have an `id`.
+ */
+const copyBytes = sql<number | null>`case when ${servers}.status in ('stored', 'restoring') then (
+  select ${backups}.size_bytes from ${backups}
+   where ${backups}.server_id = ${servers}.id and ${backups}.tier = 'archive'
+     and ${backups}.trigger = 'stored' and ${backups}.status = 'ready'
+   order by ${backups}.created_at desc limit 1) end`.mapWith(Number)
+
 const serverRows = (q: Queryable) =>
   q
     .select({
@@ -115,6 +129,7 @@ const serverRows = (q: Queryable) =>
       icon: servers.icon,
       ownIcon: servers.ownIcon,
       desiredRevisionId: servers.desiredRevisionId,
+      copyBytes,
     })
     .from(servers)
     .where(isNull(servers.deletedAt))

@@ -437,7 +437,7 @@ function asleep(address: string): NoticeText {
   const name = hostnameOf({ address })
   const route = routes.find((r) => r.hostname === name)
   const icon = route?.icon === undefined ? undefined : icons.get(route.icon)
-  const waking = wakingLine.of(name, route?.waking === true || wakingHere(name), route?.wakeSeconds)
+  const waking = wakingLine.of(name, route?.waking === true || wakingHere(name), route)
   const line = resting(route) ? RESTING_STATUS : (waking ?? ASLEEP.status)
   const status = route?.notice ? noticedMessage(route.notice, line) : asleepMessage(route?.motd, line)
   return { ...ASLEEP, status, ...(icon ? { icon } : {}), ...(route?.joins ? { joins: route.joins } : {}) }

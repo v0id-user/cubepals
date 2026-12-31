@@ -26,10 +26,10 @@ import { holdBegun } from './metrics.ts'
 import { hostnameOf, type Join } from './notice.ts'
 import { refusal, TURNED_AWAY, whyNot } from './turned-away.ts'
 import { sourceKey, type Visits } from './visits.ts'
-import { wakeWhile } from './wake-while.ts'
+import { holdMs, wakeWhile } from './wake-while.ts'
 import { WAKING, wakingLine } from './waking-line.ts'
 
-/** How long the waiting room holds a join for its server to come up, before asking for another try. */
+/** The least the waiting room holds a join for its server to come up, before asking for another try (`holdMs`). */
 const HOLD_MS = Number(env('WAKE_HOLD_MS', '180000'))
 /** How long a client told to go on (its last answers, its login acknowledged, its transfer) has to. */
 const SETTLE_MS = 5 * SECOND_MS
@@ -74,13 +74,14 @@ export async function hold(room: Room, client: Socket, join: Join, header: Uint8
     sleep: Bun.sleep,
   }
   // A client from before 1.13 can't be spoken to while it waits, so it waits only as long as it would.
+  const wait = join.protocol >= LOGIN_QUERIES ? holdMs(HOLD_MS, route()?.wakeSeconds) : 0
   const { result, dialog } = await speakWhile({
     client,
     join,
     held,
-    wait: wakeWhile(asking, Date.now() + (join.protocol >= LOGIN_QUERIES ? HOLD_MS : 0)),
+    wait: wakeWhile(asking, Date.now() + wait),
     title: hostname,
-    line: () => wakingLine.of(hostname, true, route()?.wakeSeconds) ?? WAKING,
+    line: () => wakingLine.of(hostname, true, route()) ?? WAKING,
     misbehaved: () => client.destroy(),
   })
   const out = dialog === null ? passedOn(room, client, held, header) : sentBack(client, dialog, join)
