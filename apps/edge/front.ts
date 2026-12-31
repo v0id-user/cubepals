@@ -36,7 +36,7 @@ import {
   readProxyHeader,
   unmapped,
 } from '../../packages/contracts/src/proxy-header.ts'
-import { withoutForwarding } from './forwarding.ts'
+import { asPlainJoin, withoutForwarding } from './forwarding.ts'
 import { turnAway } from './hold.ts'
 import { withoutQuery } from './host-query.ts'
 import type { Gate } from './limits.ts'
@@ -416,12 +416,13 @@ class Arrival {
 
   /**
    * What the connection has sent, as it goes on: without forwarding, unless Geyser's, and without
-   * 26.4's query properties, counting the keys it carried.
+   * 26.4's query properties, counting the keys it carried; a held player back from the waiting room
+   * joins as anyone does.
    */
   #passedOn(handshake: Handshake): Uint8Array {
     const unqueried = withoutQuery(this.#geyser ? this.#received : withoutForwarding(this.#received))
     if (unqueried.keys.length > 0) hostQueried(handshake.joining ? 'join' : 'ping', unqueried.keys)
-    return unqueried.bytes
+    return asPlainJoin(unqueried.bytes)
   }
 
   /** What a ping's answer goes back through: its server's owner's notice, if any. A join's goes as it is. */

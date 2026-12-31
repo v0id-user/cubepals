@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
+/** What the dialog hold's NBT is on the wire, byte for byte, and as Minecraft's own format reads it back. */
 import { expect, test } from 'bun:test'
 import nbt from 'prismarine-nbt'
 import { networkNbt } from './nbt.ts'
@@ -27,6 +28,11 @@ test('a compound of strings, booleans, lists and compounds reads back as written
 test('a root string is a string tag with no name', () => {
   expect(networkNbt('hi')).toEqual([8, 0, 2, 0x68, 0x69])
   expect(read(networkNbt('hi'))).toBe('hi')
+})
+
+test('a whole number is an int, in four bytes', () => {
+  expect(networkNbt({ w: 300 })).toEqual([10, 3, 0, 1, 0x77, 0, 0, 1, 0x2c, 0])
+  expect(read(networkNbt({ w: 0x01020304, n: -1 }))).toEqual({ w: 0x01020304, n: -1 })
 })
 
 test('strings are Java’s modified UTF-8: NUL in two bytes, a character past U+FFFF as two halves', () => {

@@ -29,8 +29,9 @@ held joins from Oct 28 to 31 show players cancelling after 1 to 41 s.
    configuration keep-alive every 10 s keeps the client waiting. Escape closes the dialog, back
    to the joining screen, whose Cancel leaves.
 3. **A transfer once the server is up.** The client is sent a Transfer (1.20.5+) to the address
-   and port it dialled, as its handshake gave them. It connects again, and joins the server with
-   a whole login of the server's own, online mode and account check included.
+   and port it dialled, as its handshake gave them, the address in capitals (below). It connects
+   again, and joins the server with a whole login of the server's own, online mode and account
+   check included.
 4. **Turned away in the words of the state.** A join that can't go on hears why, as today, by a
    configuration Disconnect with the same words.
 
@@ -97,21 +98,21 @@ it for every server was the first plan. It isn't needed, and it costs:
 - **Servers from before 1.20.5 don't know transfers at all**, though newer clients join them
   through their Via plugins.
 
-Instead, the edge's front door makes every transfer a plain join (`withoutForwarding`,
+Instead, the edge's front door makes the edge's own transfers plain joins (`asPlainJoin`,
 `apps/edge/forwarding.ts`): it rewrites the handshake's intent from 3 to 2, as it already takes
 forwarded identity out of every public handshake. The server sees a player joining the address
-they chose, and logs them in as it would anyone. This is wherever the reconnect lands, on any
-edge machine.
+they chose, and logs them in as it would anyone. A transfer any other server sends goes on as it
+came, and the server refuses it unless it accepts transfers.
 
-That is for the transfers the edge itself starts, and only those, once the dialog is wired in.
-Until then, and for a transfer any other server sends, the front door passes the handshake on as
-it came, and the server refuses it unless it accepts transfers.
+The front door knows its own by the address, which the waiting room writes in capitals
+(`transferAddress`). A name in capitals is the same name to DNS and to a hosts file, and the game
+sends it back as it was given, so this holds on whichever edge machine the reconnect lands and
+whatever address the player comes back from. A root dot at its end would say as much, but the real
+26.3 client answers "Unknown host" to one that only a hosts file names.
 
-What it gives up: a server can't tell that another server sent a player. Vanilla only uses that
-to decide whether to trust cookies another server stored, and Cubepals' servers set none. A
-plugin that reads cookies on a transfer won't be asked to. Who can reach a server doesn't
-change: anyone who knows the address could already join it, and the whitelist, bans and the
-account check all apply to a transferred join as to any other.
+Another server could write its transfers in capitals too, and they would be plain joins. Who can
+reach a server doesn't change by that: anyone who knows the address could already join it, and the
+whitelist, bans and the account check all apply to a transferred join as to any other.
 
 ## Security
 
@@ -143,44 +144,30 @@ forms, if it is wanted.
 
 ## In the agent
 
-`apps/edge/agent.ts` runs the waiting room. The quality gate measures it at zero coverage: its
-tests start it as a child process, which the coverage preload doesn't reach, and a change to a
-file must bring it to 80% branches, 90% functions and lines, and 80% of its mutants killed. So
-every piece of logic here lives in its own tested module:
+The agent (`apps/edge/agent.ts`) hands every join that waits to the waiting room, and each part of the
+hold is a module of its own:
 
 | Module | What it does |
 |---|---|
+| `waiting-room.ts` | Holds the join and asks for the wake; lets it in, by passing it on or by the transfer, or turns it away; records its visit |
 | `held-words.ts` | Speaks to a held client until its wait is over: the queries, the switch, the dialog and its keep-alives |
 | `dialog-hold.ts` | The dialog hold's packets: finishing the login, the dialog, keep-alive, transfer, disconnect; who gets one |
 | `hold-packet-ids.ts`, `hold-packets.json` | The ids and layouts, by protocol, from each release's own report and jar |
 | `nbt.ts` | The NBT the dialog and the disconnect are written in |
-| `forwarding.ts` | The front door's handshake, where the edge's own transfers are to become joins |
+| `forwarding.ts` | The address the transfer names, and the front door's handshake, where it becomes a plain join |
 
-The front door's rewrite comes with the wiring, for the edge's own transfers only. Until then
-`withoutForwarding`, which `front.ts` calls on every public handshake, passes a transfer on as
-it came.
-
-What is left is the wiring in the agent's `hold`: `speakWhile` in place of its own query
-interval, and at the end a transfer or a configuration disconnect where `speakWhile` handed back
-a dialog, with the waking line read through `WakingLine.waking`. It is written and works: run as
-a child process against a stand-in control plane, a join to a booting server has its login
-finished at 4 s, hears the dialog and is transferred to the address it dialled, and one to a
-server that resumes in half a second is passed on as before (its test, `held-dialog.test.ts`, is
-not merged yet). It can't merge as it is: **`agent.ts` is at 799 of its 800 lines**, and the wiring
-takes it past 800. The
-waiting room moves out of the agent first, into a module of its own, in a `Move:` change; the
-wiring follows once the staging proof below has passed.
+A join sent back is two connections, and two records (`apps/edge/visits.ts`): the first ends
+`transferred`, which is no player lost, and the second is the join.
 
 ## Proving it
 
-On staging, with `bun scripts/join-times.ts`, from a cold state (`--states cold`), the real
-Java client:
+With a vanilla Java client of the newest protocol the table covers, against a server that is down
+until the join asks for it, through the agent and a real mc-router. The client:
 
-- hears the dialog with its line within about 5 s of the join, and the line goes down;
-- is transferred once the server is up, and is in the world by the server's own login;
-- from a sleep that resumes (`--states sleep`), is let in with no dialog and no transfer.
+- shows the dialog with its line within about 5 s of the join, and the line goes down;
+- is transferred once the server is up, and is in the world by the server's own login, with
+  nothing to click;
+- from a sleep that resumes, is let in with no dialog and no transfer.
 
-`join-times.ts`'s Java client is mineflayer at 1.21.11. It has to follow the transfer and record
-the dialog's words for the run to say so. 26.3's ids differ from 1.21.11's, and its layouts
-can't be read from the report, so a vanilla 26.3 client joins a cold staging server by hand
-before production.
+`apps/edge/held-dialog.test.ts` holds the agent to the same, with a client of its own that speaks
+26.3's login. 26.3 was proven so with Mojang's own client and server, under Xvfb.

@@ -381,6 +381,13 @@ describe.skipIf(!hasDatabase)('joins that stopped short', () => {
       leftReason: 'gave_up_waiting',
       leftAt: ago(5 * SECOND_MS),
     })
+    // Told how long, then sent back to join afresh: the join that follows says whether they got in.
+    await handed(to, player('Noor'), 10 * SECOND_MS, {
+      path: 'held',
+      handedAt: undefined,
+      leftReason: 'transferred',
+      leftAt: ago(5 * SECOND_MS),
+    })
 
     expect((await stoppedShort(to)).sort()).toEqual([stuck, refused, gaveUp].sort())
     // Neither stopped short nor in the world: nobody could have told of the quick one.
@@ -466,6 +473,13 @@ describe.skipIf(!hasDatabase)('a server read as having a reporter', () => {
     // after the login the reporter would have told of; and it stopped short.
     const first = await silent(to, 'Kai')
     expect(first.leftReason).toBeNull()
+    // Sent back to join by the waiting room: it never reached the server, which so tells of no login.
+    await handed(to, player('Zed'), 30 * SECOND_MS, {
+      path: 'held',
+      handedAt: undefined,
+      leftReason: 'transferred',
+      leftAt: ago(20 * SECOND_MS),
+    })
     expect(await stoppedShort(to)).toEqual([first.id])
 
     // It left Paper: no reporter samples it, so the pass reads its ticks over its console.

@@ -57,18 +57,19 @@ export const reporting: SQL = sql`(exists (select 1 from ${reports} where ${repo
 
 /**
  * A join that didn't get in, where that is known: turned away, with why; never handed to its
- * server; or handed over and not in the world by the word of whoever could tell. That is the
- * reporter, where it told of the join or its server has one, since a reporter tells of every
- * login. And it is the player list, once the join has ended, where a reading a minute or more
- * after the handing over didn't show the player: only its end says the join was still open when
- * the list was read (`player-list.ts`). A join handed to a server with no reporter that ended
- * before any such reading is left out. A login the game refused and a short visit look the same
- * from the edge there, so calling it stopped short would list every quick visit on a vanilla or
- * modded server, and calling it in the world would hide every refused login.
+ * server; or handed over and not in the world by the word of whoever could tell. Never one the
+ * waiting room sent back to join afresh: the join that follows is a row of its own. That is the reporter, where
+ * it told of the join or its server has one, since a reporter tells of every login. And it is the
+ * player list, once the join has ended, where a reading a minute or more after the handing over
+ * didn't show the player: only its end says the join was still open when the list was read
+ * (`player-list.ts`). A join handed to a server with no reporter that ended before any such reading
+ * is left out. A login the game refused and a short visit look the same from the edge there, so
+ * calling it stopped short would list every quick visit on a vanilla or modded server, and calling
+ * it in the world would hide every refused login.
  */
 export const stoppedShort: SQL = sql`(${joins.kind} = 'join' and (
   ${joins.leftReason} like 'refused:%'
-  or (not ${gotIn} and (
+  or (not ${gotIn} and ${joins.leftReason} is distinct from 'transferred' and (
     ${joins.handedAt} is null
     or ${joins.serverSide} = 'reported'
     or (${joins.leftAt} is not null and ${said(NOT_LISTED_AT)} is not null)

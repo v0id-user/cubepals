@@ -25,6 +25,12 @@ import { type Join, packet, readVarInt, string, varInt } from './notice.ts'
 /** The most a configuring client sends while it waits: its settings, brand and channels, many times over. */
 const MOST_RECEIVED = 256 * 1024
 
+/**
+ * How wide the dialog's line may be before the game wraps it, which by itself is at 200 and leaves a
+ * countdown's last word on a line of its own. The game's screen is never under 320 wide.
+ */
+const LINE_WIDTH = 300
+
 /** Login Finished's options byte from 26.4: no encryption, no compression (`ConnectionOptionsPacket`). */
 const NO_OPTIONS = 0
 
@@ -146,7 +152,7 @@ export class DialogHold {
     const notice = {
       type: 'minecraft:notice',
       title,
-      body: [{ type: 'minecraft:plain_message', contents: line }],
+      body: [{ type: 'minecraft:plain_message', contents: line, width: LINE_WIDTH }],
       can_close_with_escape: true,
     }
     return packet(this.#ids.configuration.showDialog, networkNbt(notice))

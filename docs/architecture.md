@@ -1566,7 +1566,7 @@ the control plane's **internal listener**: 6PN on Fly, loopback or the compose n
     the waiting room at once. A ping that arrives in the moment mc-router asks the webhook about a
     join gets its loading MOTD, "One moment" (`LOADING_MOTD`): about the first second of a join,
     as the Java probe saw it on staging.
-- **The waiting room** (`apps/edge/hold.ts`). A wake takes 40 to 60 s on Fly, and a Minecraft
+- **The waiting room** (`apps/edge/waiting-room.ts`). A wake takes 40 to 60 s on Fly, and a Minecraft
   client gives up on a connection that says nothing for 30 s. mc-router holds a join silently
   while the wake webhook runs, and closes it without a word when the webhook fails, so the first
   join after a sleep used to be dropped. Now every join to a server that isn't running (asleep,
@@ -1578,14 +1578,16 @@ the control plane's **internal listener**: 6PN on Fly, loopback or the compose n
     (`apps/edge/wake-while.ts`).
   - While it holds, it sends the client a login query every 10 s, on a channel no client knows.
     Every client since 1.13 answers it, and hearing from the server keeps it waiting. The answers
-    are the hold's own and never reach the server.
+    are the hold's own and never reach the server (`hold.ts`).
+  - After 4 s, a Java client from 1.21.6 on is shown how long is left, in a dialog
+    ([held-dialog.md](held-dialog.md)). Every other client waits on its joining screen.
   - Once the server is up, it connects the player, sending the server what the client sent, so
-    the join goes on as if it had just dialled. The player's first click gets them in.
-  - Otherwise the player is told why, in a login disconnect: still starting (join again),
+    the join goes on as if it had just dialled. A client in the dialog is sent back to the address
+    it dialled instead, and joins afresh by itself. The player's first click gets them in.
+  - Otherwise the player is told why, in a disconnect: still starting (join again),
     restarting, refused (the owner can see why), paused, deleted, or no server at that address.
     A start that waited behind other work on the server says which, from the wake's `behind`:
-    its world still being saved for a rest, the server still going to sleep, or a backup. The
-    login screen has no room for words of the server's while it holds, so the reason comes then.
+    its world still being saved for a rest, the server still going to sleep, or a backup.
   - A rest still making its copy when a join wakes the server ends once the snapshot is taken,
     before packing it into the archive store, the long part (`stored-worlds.ts`): nothing has been
     let go yet, so the world is as it was, and the snapshot stays as a backup.

@@ -164,7 +164,7 @@ test('the dialog is a notice Escape closes, its words as text, read back as a cl
   expect(nbt.simplify(parsed.data)).toEqual({
     type: 'minecraft:notice',
     title: 'Maple Hollow',
-    body: [{ type: 'minecraft:plain_message', contents: 'Waking your world · about 30 seconds' }],
+    body: [{ type: 'minecraft:plain_message', contents: 'Waking your world · about 30 seconds', width: 300 }],
     can_close_with_escape: 1,
   })
 })
