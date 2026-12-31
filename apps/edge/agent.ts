@@ -13,7 +13,7 @@ import type { EdgeRoutes, PingWakeResult, SessionEvent, WakeClaim, WakeResult } 
 // Copied into the image beside the agent (Dockerfile): the one place play coming back is worded.
 import { MINUTE_MS, SECOND_MS } from '../../packages/contracts/src/durations.ts'
 import { EDGE_ID_HEADER, NEWER_OUTCOMES, NEWER_REASONS } from '../../packages/contracts/src/edge-poll.ts'
-import { LOCAL_HEADER, readProxyHeader } from '../../packages/contracts/src/proxy-header.ts'
+import { LOCAL_HEADER } from '../../packages/contracts/src/proxy-header.ts'
 import { OWN_ICON_MAX_BYTES } from '../../packages/contracts/src/server-list.ts'
 import { GAME_PORT } from '../control/src/minecraft/ports.ts'
 import { asleepMessage, noticedMessage } from './asleep.ts'
@@ -21,31 +21,25 @@ import { type Bedrock, bedrockFromEnv, startBedrock } from './bedrock.ts'
 import { browserRedirect } from './browser-redirect.ts'
 import { takes, wrongGame } from './clients.ts'
 import { drainOf, serveDrain } from './drain.ts'
+import { env } from './env.ts'
 import { exampleAt } from './example-address.ts'
-import { type FrontOptions, front, geyserDoor, pipe, playersOnline } from './front.ts'
-import { forServer, Unwrap } from './header.ts'
-import { Held, LOGIN_QUERIES, sendAway, turnAway } from './hold.ts'
-import { JoinTrace } from './join-trace.ts'
+import { type FrontOptions, front, geyserDoor, playersOnline } from './front.ts'
+import { forServer, sourceOf, Unwrap } from './header.ts'
 import { Gate } from './limits.ts'
 import { mappings } from './mappings.ts'
-import { holdBegun, observeGeyser, polled } from './metrics.ts'
-import { hostnameOf, type Join, Notice, type NoticeText, pingOf, statusRequest } from './notice.ts'
+import { observeGeyser, polled } from './metrics.ts'
+import { hostnameOf, Notice, type NoticeText, pingOf, statusRequest } from './notice.ts'
 import { runningNotice } from './ping-notice.ts'
 import { PingWakes } from './ping-wake.ts'
 import { RoutesPoll } from './poll.ts'
-import { RESTING_STATUS, restingJoin } from './resting.ts'
+import { RESTING_STATUS, resting } from './resting.ts'
 import { RouterRoutes } from './router.ts'
 import { droppedFor, ROUTER_STATUS, type RouterSession } from './router-session.ts'
+import { RESTARTING } from './turned-away.ts'
 import { VisitReporter } from './visit-reporter.ts'
 import { sourceKey, VISIT_TIMES, Visits } from './visits.ts'
-import { wakeWhile } from './wake-while.ts'
+import { hold } from './waiting-room.ts'
 import { wakingLine } from './waking-line.ts'
-
-const env = (name: string, fallback?: string): string => {
-  const value = process.env[name] ?? fallback
-  if (value === undefined) throw new Error(`${name} is required`)
-  return value
-}
 
 const CONTROL_URL = env('CONTROL_URL').replace(/\/$/, '')
 const TOKEN = env('EDGE_TOKEN')
@@ -57,10 +51,6 @@ const AGENT_PORT = Number(env('AGENT_PORT', '8090'))
 const POLL_MS = Number(env('ROUTES_POLL_MS', '1000'))
 /** Where a restarting server's hostname goes instead of to the server: this agent's own notice. */
 const NOTICE = `127.0.0.1:${env('NOTICE_PORT', '25564')}`
-const RESTARTING = {
-  status: env('RESTARTING_MOTD', 'Restarting · back in a moment'),
-  join: env('RESTARTING_JOIN', 'Restarting · join again in a moment'),
-} satisfies NoticeText
 /** Where a sleeping server's hostname goes: a notice of the agent's that answers pings and holds joins. */
 const SLEEPING = `127.0.0.1:${env('SLEEPING_PORT', '25563')}`
 const ASLEEP: NoticeText = { status: env('ASLEEP_MOTD', 'Sleeping · join to wake it up'), join: null }
@@ -69,27 +59,6 @@ const PING_WAKE_WAIT_MS = Number(env('PING_WAKE_WAIT_MS', '1500'))
 const PING_WAKE_EVERY_MS = Number(env('PING_WAKE_EVERY_MS', '30000'))
 /** Where a join goes that has to wait for its server: the agent's waiting room, which wakes it. */
 const WAITING = `127.0.0.1:${env('WAITING_PORT', '25562')}`
-/** How long the waiting room holds a join for its server to come up, before asking for another try. */
-const HOLD_MS = Number(env('WAKE_HOLD_MS', '180000'))
-/** What a held join is told when it can't go on, by why. Every one of them reaches a player. */
-const TURNED_AWAY = {
-  starting: env('STILL_STARTING_JOIN', 'Still starting · join again in a moment'),
-  // A start that waited on other work on the server, which a login screen has no room to say.
-  rest: env('STILL_RESTING_JOIN', 'Still saving this server’s world · join again in a moment'),
-  stop: env('STILL_STOPPING_JOIN', 'Still going to sleep · join again in a moment'),
-  backup: env('STILL_BACKING_UP_JOIN', 'Still taking a backup · join again in a moment'),
-  restarting: RESTARTING.join,
-  unreachable: env('UNREACHABLE_JOIN', 'Couldn’t start this server just now · join again in a moment'),
-  failed: env('FAILED_JOIN', 'Couldn’t start this server just now · try again in a minute'),
-  broken: env('REFUSED_JOIN', 'This server can’t start right now · its owner can see why on Cubepals'),
-  unknown: env('UNKNOWN_JOIN', 'There’s no Cubepals server at this address'),
-  deleted: env('DELETED_JOIN', 'This server was deleted'),
-  paused: env('PAUSED_JOIN', 'Cubepals isn’t starting servers right now · try again soon'),
-  suspended: env('REFUSED_JOIN', 'This server can’t start right now · its owner can see why on Cubepals'),
-  quota: env('REFUSED_JOIN', 'This server can’t start right now · its owner can see why on Cubepals'),
-  asleep: env('ASLEEP_JOIN', 'This server is asleep right now · try again later'),
-} as const
-
 /** Where players connect: the agent's front door, which hands what it lets in to mc-router. */
 const MINECRAFT_PORT = Number(env('MINECRAFT_PORT', String(GAME_PORT)))
 /** Where mc-router listens instead, reached only through the front door. */
@@ -460,9 +429,6 @@ const pingWakes = new PingWakes(
   PING_WAKE_EVERY_MS,
 )
 
-/** Whether its owner's free trial's hours are played, leaving it resting: then no ping or join wakes it. */
-const resting = (route: EdgeRoutes['routes'][number] | undefined): boolean => route?.trialOver === true
-
 /**
  * What a ping to a sleeping server is told: its own message and picture, and that a join wakes it,
  * or that it is waking already; or, once its owner's free trial is played, that it rests.
@@ -489,12 +455,6 @@ async function pinged(hostname: string, address: string | null): Promise<void> {
   await Promise.race([pingWakes.ask(hostname, address), Bun.sleep(PING_WAKE_WAIT_MS)])
 }
 
-/** Who a connection is from, by the PROXY header it came with; null without one. */
-function sourceOf(header: Uint8Array | null): string | null {
-  const read = header === null ? null : readProxyHeader(header)
-  return read !== null && typeof read === 'object' ? (read.source?.address ?? null) : null
-}
-
 /**
  * Tells a ping at `address` that its server sleeps, and hands a join to the waiting room, with the
  * PROXY header it came with, if any. Without `pings`, as the waiting room, a ping is not answered.
@@ -512,7 +472,7 @@ function asleepAt(address: string, pings = true): void {
       if (!join) return
       client.off('data', receive)
       client.setTimeout(0)
-      void hold(client, join, unwrap.header)
+      void hold(room, client, join, unwrap.header)
     }
     // What came before the handshake was whole, held until it says whether this is a ping.
     let held: Uint8Array | null = new Uint8Array(0)
@@ -540,6 +500,9 @@ function asleepAt(address: string, pings = true): void {
   }).listen(Number(address.split(':')[1]), '127.0.0.1')
 }
 
+/** What a held join's waiting room reaches here (`waiting-room.ts`). */
+const room = { wakeOnce, routes: () => routes, visits, timeouts: TIMEOUTS }
+
 asleepAt(SLEEPING)
 
 // ─── The waiting room ────────────────────────────────────────────────────────────────────────
@@ -549,127 +512,6 @@ asleepAt(SLEEPING)
 // holds the player meanwhile, speaking to their client every few seconds so it keeps waiting, then
 // connects them as if they had just dialled it. A player's first join after a sleep gets in; only
 // one that can't is turned away, with why.
-
-/** Holds `join` until its server is up, then passes it on; or turns it away, saying why. */
-async function hold(client: Socket, join: Join, header: Uint8Array | null): Promise<void> {
-  const held = new Held(join)
-  if (held.refused) return void client.destroy()
-  const ended = holdBegun()
-  // One line per held join, as it ends (`join-trace.ts`), and its visit (`visits.ts`).
-  const trace = new JoinTrace(hostnameOf(join))
-  const visit = heldVisit(header)
-  visit.seen({ path: 'held' })
-  client.once('close', () =>
-    console.error(
-      JSON.stringify({ join: trace.record({ fromPlayer: client.bytesRead, toPlayer: client.bytesWritten }) }),
-    ),
-  )
-  client.on('data', (chunk: Buffer) => held.receive(chunk) || sendAway(client, TURNED_AWAY.starting))
-  // A client from before 1.13 can't be spoken to while it waits, so it waits only as long as it would.
-  const speaks = join.protocol >= LOGIN_QUERIES
-  const keepAlive = speaks ? setInterval(() => client.write(held.ask()), 10_000) : undefined
-  const said = { name: await nameOf(client, held), address: sourceOf(header) ?? undefined }
-  trace.named(said.name)
-  trace.mark('wakeAsked')
-  visit.seen({ wakeAskedAt: new Date().toISOString() })
-  const asking = {
-    ask: () => wakeOnce(hostnameOf(join), said),
-    gone: () => client.destroyed,
-    now: Date.now,
-    sleep: Bun.sleep,
-  }
-  const result = await wakeWhile(asking, Date.now() + (speaks ? HOLD_MS : 0)).finally(() =>
-    clearInterval(keepAlive),
-  )
-  const ready = result?.outcome === 'ready'
-  visit.seen({
-    ...(result !== null && 'wakeOperationId' in result ? { wakeOperationId: result.wakeOperationId } : {}),
-    ...(ready ? { readyAt: new Date().toISOString() } : {}),
-  })
-  if (client.destroyed) {
-    ended('gave_up')
-    return visit.ended('gave_up_waiting')
-  }
-  if (result?.outcome === 'ready') trace.mark('up')
-  if (result?.outcome === 'ready' && (await settle(client, held))) {
-    client.removeAllListeners('data')
-    pipe(
-      client,
-      result.destination,
-      forServer(result.proxyProtocol === true, header, held.replay()),
-      TIMEOUTS,
-    )
-    trace.mark('forwarded')
-    trace.ended('let in')
-    ended('let_in')
-    visit.ended(null)
-    return
-  }
-  const route = routes.find((r) => r.hostname === hostnameOf(join))
-  trace.ended(`turned away: ${whyNot(result)}`)
-  ended(client.destroyed ? 'gave_up' : 'turned_away', whyNot(result))
-  visit.ended(client.destroyed ? 'gave_up_waiting' : `refused:${whyNot(result)}`)
-  client.end(turnAway(refusal(result, route)))
-}
-
-/**
- * The visit of a held join, found by the source in the PROXY header it came with: what the waiting
- * room saw of it goes on it, and it is sent once the join is handed over (`ended(null)`, as it is
- * piped) or turned away, with why.
- */
-function heldVisit(header: Uint8Array | null) {
-  const read = header === null ? null : readProxyHeader(header)
-  const from = read !== null && typeof read === 'object' ? read.source : undefined
-  const source = from ? sourceKey(from.address, from.port) : null
-  return {
-    seen: (fields: Parameters<Visits['update']>[1]) => source !== null && visits.update(source, fields),
-    ended: (why: string | null) => {
-      if (source === null) return
-      visits.update(source, why === null ? { handedAt: new Date().toISOString() } : { leftReason: why })
-      // Handed over: what the wait itself was quiet is no sign of the player's connection.
-      if (why === null) visits.handedOver(source)
-      visits.open(source)
-    },
-  }
-}
-
-/**
- * What a held join that can't go on is told. Refused for the free trial played out, it hears whose
- * server it reached (`resting.ts`); refused for anything else, why, in a line.
- */
-function refusal(result: WakeResult | null, route: EdgeRoutes['routes'][number] | undefined): string {
-  if (result?.outcome !== 'denied' || result.reason !== 'quota') return TURNED_AWAY[whyNot(result)]
-  return result.trialOver === true || resting(route)
-    ? restingJoin(result.name ?? route?.name)
-    : TURNED_AWAY.quota
-}
-
-/**
- * The name a held join gave in its Login Start, which a client sends with its handshake: waited
- * for a moment, and left out where none came, or one longer than a name can be.
- */
-async function nameOf(client: Socket, held: Held): Promise<string | undefined> {
-  const deadline = Date.now() + 2_000
-  while (held.name === undefined && !client.destroyed && Date.now() < deadline) await Bun.sleep(50)
-  const { name } = held
-  return typeof name === 'string' && name.length <= 16 ? name : undefined
-}
-
-/** Waits for the client to answer the hold's last queries, which the server must never get. */
-async function settle(client: Socket, held: Held): Promise<boolean> {
-  const deadline = Date.now() + 5_000
-  while (!held.settled && !client.destroyed && Date.now() < deadline) await Bun.sleep(50)
-  return held.settled && !client.destroyed
-}
-
-/** Why a held join can't go on, as the player is told it; null is a control plane that didn't answer. */
-function whyNot(result: WakeResult | null): keyof typeof TURNED_AWAY {
-  if (result === null) return 'unreachable'
-  if (result.outcome === 'denied') return result.reason
-  if (result.outcome === 'starting') return result.behind ?? 'starting'
-  if (result.outcome === 'asleep') return 'asleep'
-  return result.outcome === 'restarting' ? 'restarting' : 'starting'
-}
 
 asleepAt(WAITING, false)
 

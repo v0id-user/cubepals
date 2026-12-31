@@ -10,9 +10,10 @@
  * (`browser-redirect.ts`), where Cubepals knows who is signed in and offers each what fits. It
  * names no time: nothing brings the server back by itself.
  *
- * Not for deciding whether a server rests (the control plane's), or for other refusals (`agent.ts`).
+ * Not for deciding whether a server rests (the control plane's), or for other refusals (`turned-away.ts`).
  */
 
+import type { EdgeRoutes } from '@blockly/contracts/edge'
 import { MOTD_CODE } from '../../packages/contracts/src/server-list.ts'
 import { asleepMessage, width } from './asleep.ts'
 
@@ -48,3 +49,6 @@ export const RESTING_STATUS = 'Free trial over · open its address in a browser'
 export function restingStatus(motd: string | undefined): string {
   return asleepMessage(motd, RESTING_STATUS)
 }
+
+/** Whether its owner's free trial's hours are played, leaving it resting: then no ping or join wakes it. */
+export const resting = (route: EdgeRoutes['routes'][number] | undefined): boolean => route?.trialOver === true
