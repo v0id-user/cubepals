@@ -473,6 +473,13 @@ describe.skipIf(!hasDatabase)('a server read as having a reporter', () => {
     // after the login the reporter would have told of; and it stopped short.
     const first = await silent(to, 'Kai')
     expect(first.leftReason).toBeNull()
+    // Sent back to join by the waiting room: it never reached the server, which so tells of no login.
+    await handed(to, player('Zed'), 30 * SECOND_MS, {
+      path: 'held',
+      handedAt: undefined,
+      leftReason: 'transferred',
+      leftAt: ago(20 * SECOND_MS),
+    })
     expect(await stoppedShort(to)).toEqual([first.id])
 
     // It left Paper: no reporter samples it, so the pass reads its ticks over its console.

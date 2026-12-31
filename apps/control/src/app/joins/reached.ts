@@ -57,8 +57,8 @@ export const reporting: SQL = sql`(exists (select 1 from ${reports} where ${repo
 
 /**
  * A join that didn't get in, where that is known: turned away, with why; never handed to its
- * server, unless the waiting room sent it back to join afresh, which is a join of its own; or
- * handed over and not in the world by the word of whoever could tell. That is the reporter, where
+ * server; or handed over and not in the world by the word of whoever could tell. Never one the
+ * waiting room sent back to join afresh: the join that follows is a row of its own. That is the reporter, where
  * it told of the join or its server has one, since a reporter tells of every login. And it is the
  * player list, once the join has ended, where a reading a minute or more after the handing over
  * didn't show the player: only its end says the join was still open when the list was read
@@ -69,8 +69,8 @@ export const reporting: SQL = sql`(exists (select 1 from ${reports} where ${repo
  */
 export const stoppedShort: SQL = sql`(${joins.kind} = 'join' and (
   ${joins.leftReason} like 'refused:%'
-  or (not ${gotIn} and (
-    (${joins.handedAt} is null and ${joins.leftReason} is distinct from 'transferred')
+  or (not ${gotIn} and ${joins.leftReason} is distinct from 'transferred' and (
+    ${joins.handedAt} is null
     or ${joins.serverSide} = 'reported'
     or (${joins.leftAt} is not null and ${said(NOT_LISTED_AT)} is not null)
     or ${reporting}
